@@ -22,3 +22,12 @@ if [ -n "$cluster_type" ]; then
   set_env "cluster-type" "$cluster_type"
   export_env "cluster-type"
 fi
+
+# update the complementary values file with ingress enabled and service type clusterip when ingress
+# is configured for the given cluster
+if [ -n "$cluster_ingress_subdomain" ]; then
+  if [ -f "$complementary_values_yaml_file" ]; then
+    yq eval --inplace '.ingress.enabled=true' "$complementary_values_yaml_file"
+    yq eval --inplace '.service.type="ClusterIP"' "$complementary_values_yaml_file"
+  fi
+fi
