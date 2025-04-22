@@ -11,7 +11,7 @@ spec:
   automountServiceAccountToken: false
   containers:
     - name: {{ .Release.Name }}-test-container
-      image: busybox
+      image: registry.access.redhat.com/ubi9-minimal
       resources:
         requests:
           memory: "64Mi"
@@ -20,7 +20,7 @@ spec:
           memory: "128Mi"
           cpu: "500m"
           ephemeral-storage: "500Mi"
-      command: ['wget']
+      command: ['curl']
       {{- $service_port := ternary 80 8080 (or (contains "LoadBalancer" .Values.service.type) (contains "ClusterIP" .Values.service.type)) }}
-      args: ['{{ .Release.Name }}.{{ .Release.Namespace }}:{{ $service_port }}']
+      args: ['--location', '--fail', '{{ .Release.Name }}.{{ .Release.Namespace }}:{{ $service_port }}']
   restartPolicy: Never
