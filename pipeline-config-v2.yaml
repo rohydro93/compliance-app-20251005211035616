@@ -178,7 +178,7 @@ tasks:
           #!/usr/bin/env bash
 
           export APP_URL=$(get_env app-url)
-          source $WORKSPACE/$PIPELINE_CONFIG_REPO_PATH/scripts/run_test.sh    
+          source $WORKSPACE/$PIPELINE_CONFIG_REPO_PATH/scripts/run_test.sh
           run_acceptance_test
 
   # Configuration for the deploy-release task in the ci-pipeline

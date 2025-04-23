@@ -1,3 +1,4 @@
+#!/usr/bin/env bash
 #export environment variables
 bash ./export.sh
 
@@ -5,7 +6,7 @@ bash ./export.sh
 # Selenium
 #==========
 echo "Installing Selenium!"
-mkdir -p /opt/selenium 
+mkdir -p /opt/selenium
 wget --no-verbose http://selenium-release.storage.googleapis.com/3.14/selenium-server-standalone-3.14.0.jar  -O /opt/selenium/selenium-server-standalone.jar && echo 'Selenium Installed successfully' || echo "Selenium installation failed"
 
 #============================================
@@ -72,14 +73,15 @@ if [ -z "$CHROME_DRIVER_DOWNLOAD_URL" ]; then
 fi
 
 # Install ChromeDriver.
-wget $CHROME_DRIVER_DOWNLOAD_URL -P ~/ -O ~/chromedriver_linux64.zip
+wget "$CHROME_DRIVER_DOWNLOAD_URL" -P ~/ -O ~/chromedriver_linux64.zip
 unzip -o ~/chromedriver_linux64.zip -d ~/
 rm -f ~/chromedriver_linux64.zip
 mv -f ~/chromedriver-linux64/chromedriver /usr/local/bin/chromedriver
 chown root:root /usr/local/bin/chromedriver
 chmod 0755 /usr/local/bin/chromedriver
 
-#install xvfb    
+#install xvfb
+# shellcheck disable=SC2028
 yum install -y -q libXScrnSaver \
   mesa-libgbm nss at-spi2-atk libX11-xcb \
   https://vault.centos.org/8-stream/AppStream/x86_64/os/Packages/libxkbfile-1.1.0-1.el8.x86_64.rpm \
@@ -93,7 +95,8 @@ yum install -y -q libXScrnSaver \
 yum install -y -q https://vault.centos.org/8-stream/AppStream/x86_64/os/Packages/libraw1394-2.1.2-5.el8.x86_64.rpm \
   https://vault.centos.org/8-stream/AppStream/x86_64/os/Packages/libavc1394-0.5.4-7.el8.x86_64.rpm
 
-nohup sh -c 'xvfb-run --server-args="$DISPLAY -screen 0 $GEOMETRY -ac +extension RANDR"' >/dev/null 2>&1 & 
+# shellcheck disable=SC2016
+nohup sh -c 'xvfb-run --server-args="$DISPLAY -screen 0 $GEOMETRY -ac +extension RANDR"' >/dev/null 2>&1 &
 nohup sh -c 'java -jar /opt/selenium/selenium-server-standalone.jar -port 4444' >/dev/null 2>&1 &
 
 npmExists='npm -v'

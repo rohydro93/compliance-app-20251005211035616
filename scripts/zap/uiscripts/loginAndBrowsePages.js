@@ -30,6 +30,3 @@ describe('Browse Security Advisor pages to create sites list for zap', function 
 
 
 }, WAIT_ONE_MINUTE)
-
-
-

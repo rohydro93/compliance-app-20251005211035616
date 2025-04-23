@@ -21,6 +21,6 @@ ingress:
   host: cluster-ingress-subdomain
   #secret: <secret for TLS>
 secret:
-  dockerconfigjson: 
+  dockerconfigjson:
 cluster:
   type: iks

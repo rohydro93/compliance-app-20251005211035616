@@ -28,7 +28,7 @@ passport.serializeUser(function(user, done) {
 
 passport.deserializeUser(function(_id, done) {
   done({
-    id: 1, 
+    id: 1,
     name: "User1"
   });
 });
@@ -122,15 +122,15 @@ app.use((err, req, res, _next) => {
 });
 
 function authenticate (req, res, next){
-  passport.authenticate(['local', 'bearer', 'basic'], function(err, user) { 
-      if (err) { 
-        return res.status(401).send(err) 
-      } 
-      if (!user) { 
+  passport.authenticate(['local', 'bearer', 'basic'], function(err, user) {
+      if (err) {
+        return res.status(401).send(err)
+      }
+      if (!user) {
         return res.status(401).send({
           "message": "Please check your authorization credentials"
-        }); 
-      } 
+        });
+      }
       req.user = user;
       next();
   })(req, res, next);

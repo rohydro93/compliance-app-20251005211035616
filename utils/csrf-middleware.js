@@ -1,10 +1,10 @@
 const csrf = require('csurf');
 
-const csrfProtection = csrf({ 
+const csrfProtection = csrf({
     cookie: {
         httpOnly: true,
         sameSite: 'strict',
-        secure: true        
+        secure: true
     },
  });
 

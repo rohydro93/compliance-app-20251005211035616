@@ -50,7 +50,7 @@ function showResults(val, type_of_airport) {
                 res.style.display = "none";
                 not_found.style.display = "block";
                 return false;
-            }    
+            }
         }).catch(function (err) {
             list = document.createElement("option");
             list.value = '';
@@ -101,7 +101,7 @@ document.addEventListener('DOMContentLoaded', function() {
             const selected_val = event.target.value;
             const id_of_select_dropdown = each_select_dropdown.id;
             const type_of_airport = id_of_select_dropdown.split('_')[1];
-            return setSelection(selected_val, type_of_airport); 
+            return setSelection(selected_val, type_of_airport);
         });
     }
 

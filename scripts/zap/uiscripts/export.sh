@@ -1,3 +1,4 @@
+#!/usr/bin/env bash
 export SCREEN_WIDTH='1600'
 export SCREEN_HEIGHT='1000'
 export SCREEN_DEPTH='24'

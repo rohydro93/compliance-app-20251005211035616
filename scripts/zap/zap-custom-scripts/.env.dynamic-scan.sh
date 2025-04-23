@@ -8,6 +8,7 @@ if [ -f "${API_DATA_FILE}" ]; then
     # A Content-Type of text/html was returned by the server.This is not one of the types expected to be returned by an API.
     # Raised by the 'Alert on Unexpected Content Types' script
     echo "Target application server url is: $TARGET_APPLICATION_SERVER_URL"
+    # shellcheck disable=SC2001,SC2086
     APP_URL_REGEX=$(echo $TARGET_APPLICATION_SERVER_URL | sed 's:/*$::')
     app_url_regex="^${APP_URL_REGEX//\//\\\/}\$"
 
@@ -18,7 +19,7 @@ if [ -f "${API_DATA_FILE}" ]; then
         jq --arg app_url_regex "${app_url_regex}" --arg app_url_ignore_latest_metadata "${app_url_ignore_latest_metadata}" \
         '.globalExcludeUrls += [$app_url_regex] | .globalExcludeUrls += [$app_url_ignore_latest_metadata] | .apisToScan += [{"path":"/health", "method":"get"}]'  \
         "${API_DATA_FILE}" > "${TMP_API_DATA_FILE}"
-    else 
+    else
         jq --arg app_url_regex "${app_url_regex}" \
         '.globalExcludeUrls += [$app_url_regex] | .apisToScan += [{"path":"/health", "method":"get"}]' \
         "${API_DATA_FILE}" > "${TMP_API_DATA_FILE}"

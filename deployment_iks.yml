@@ -23,7 +23,7 @@ metadata:
   name: node-compliance-secret
   namespace: sample
   labels:
-    app: node-compliance-app  
+    app: node-compliance-app
 data:
   .dockerconfigjson: secret
 type: kubernetes.io/dockerconfigjson
@@ -103,7 +103,7 @@ metadata:
   name: cookie-secret
   namespace: sample
   labels:
-    app: node-compliance-app  
+    app: node-compliance-app
 data:
   cookie-secret: COOKIE_SECRET
 type: Opaque

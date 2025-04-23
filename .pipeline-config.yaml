@@ -13,11 +13,13 @@ setup:
       set -x
     fi
     if [[ "$(get_env pipeline_namespace)" == *"pr"* ||  "$(get_env pipeline_namespace)" == *"ci"* ]]; then
-      source $WORKSPACE/$PIPELINE_CONFIG_REPO_PATH/scripts/code_setup.sh
-      
+      # setup branch protection for the app repo branch
+      # see https://us-south.git.cloud.ibm.com/open-toolchain/compliance-commons/-/blob/master/doc/utils__setup_branch-protection.md
+      ${COMMONS_PATH}/utils/setup_branch-protection.sh
+
       # ensure we're located in the source app repo
       cd "$WORKSPACE/$(load_repo app-repo path)"
-    
+
       # update the dependency in the source app
       source "${ONE_PIPELINE_PATH}"/tools/retry
       retry 5 5 npm ci
@@ -50,14 +52,16 @@ containerize:
       set -x
     fi
 
-    # ensure we build the app repo Dockerfile
-    cd "$WORKSPACE/$(load_repo app-repo path)"
+    exit_code=0
 
-    source $WORKSPACE/$PIPELINE_CONFIG_REPO_PATH/scripts/build_setup.sh
-    source $WORKSPACE/$PIPELINE_CONFIG_REPO_PATH/scripts/build.sh
+    # Build container image from Dockerfile
+    # see https://us-south.git.cloud.ibm.com/open-toolchain/compliance-commons/-/blob/master/doc/build-artifact__docker.md
+    ${COMMONS_PATH}/build-artifact/docker.sh --source "Dockerfile" --repo-key "app-repo" || exit_code=$?
+
+    exit $exit_code
 
 deploy:
-  image: icr.io/continuous-delivery/pipeline/pipeline-base-image:2.59
+  image: icr.io/continuous-delivery/pipeline/pipeline-base-ubi:3.46
   script: |
     #!/usr/bin/env bash
 
@@ -67,17 +71,83 @@ deploy:
       set -x
     fi
 
-    source $WORKSPACE/$PIPELINE_CONFIG_REPO_PATH/scripts/run_test.sh
-    source $WORKSPACE/$PIPELINE_CONFIG_REPO_PATH/scripts/deploy_setup.sh
+    source "${ONE_PIPELINE_PATH}/tools/get_repo_params"
+    repo_name="$(get_repo_name "$(load_repo app-repo url)")"
+
+    exit_code=0
+
     if [[ $(get_env deployment-type "deployment") == "helm" ]]; then
-      source $WORKSPACE/$PIPELINE_CONFIG_REPO_PATH/scripts/deploy_helm.sh
-      save_deployment_artifact chart/node-compliance-app-helm/Chart.yaml helm helm
-      save_deployment_artifact chart/dev-values.yaml helm dev-config
+
+      ${COMMONS_PATH}/build-artifact/save-deployment-artifact.sh \
+        --repo-key app-repo \
+        --source "chart/node-compliance-app-helm/Chart.yaml" \
+        --artifact-name "${repo_name}_helm/helm" \
+        --artifact-type "helm"
+
+      ${COMMONS_PATH}/build-artifact/save-deployment-artifact.sh \
+        --repo-key app-repo \
+        --source "chart/dev-values.yaml" \
+        --artifact-name "${repo_name}_helm/dev/config" \
+        --artifact-type "dev-config"
+
+      app_name="$(get_env app-name "")"
+      helm_release_name="$(get_env app-name "hello-compliance-app-helm")-$(get_env cluster-namespace "$(get_env dev-cluster-namespace "")")"
+      helm_release_name="$(echo "${helm_release_name}" | sed 's/_/-/g')"
+
+      # set app-name as helm-release-name as a workaround until helm script take release name as parameter
+      set_env app-name "$helm_release_name"
+
+      # use specific values file depending on target to perform helm chart deployment
+      # see https://us-south.git.cloud.ibm.com/open-toolchain/compliance-commons/-/blob/master/doc/deploy__helm.md
+      set_env helm-upgrade-additional-values-files "$WORKSPACE/$(load_repo app-repo path)/chart/$(get_env target-environment "dev")-values.yaml"
+      ${COMMONS_PATH}/deploy/helm.sh \
+        --environment-setup ".env.deploy.sh" \
+        --source "chart/node-compliance-app-helm/Chart.yaml" \
+        --repo-key "app-repo" || exit_code=$?
+
+      # restore the app-name
+      set_env app-name "$app_name"
+
     else
-      source $WORKSPACE/$PIPELINE_CONFIG_REPO_PATH/scripts/deploy.sh
-      save_deployment_artifact deployment_iks.yml IKS deployment
-      save_deployment_artifact deployment_os.yml OPENSHIFT deployment
+      export DEPLOYMENT_FILE
+      DEPLOYMENT_FILE="$(get_env "deployment-file" "")"
+      if [ -z "$DEPLOYMENT_FILE" ]; then
+        # choose sample deployment file according to the cluster type
+        source ${COMMONS_PATH}/deploy/utils/cluster_login.sh
+        if [ "${cluster_type:-""}" == "openshift" ]; then
+          DEPLOYMENT_FILE="deployment_os.yml"
+        else
+          DEPLOYMENT_FILE="deployment_iks.yml"
+        fi
+        echo "Kubernetes deployment file will be $DEPLOYMENT_FILE based on ${cluster_type:-""}"
+      fi
+
+      # see https://us-south.git.cloud.ibm.com/open-toolchain/compliance-commons/-/blob/master/doc/deploy__kubectl.md
+      ${COMMONS_PATH}/deploy/kubectl.sh \
+        --environment-setup ".env.deploy.sh" \
+        --source "$DEPLOYMENT_FILE" \
+        --repo-key "app-repo" || exit_code=$?
+
+      ${COMMONS_PATH}/build-artifact/save-deployment-artifact.sh \
+        --repo-key app-repo \
+        --source "deployment_iks.yml" \
+        --environment-setup ".env.deploy.sh" \
+        --tool "kubectl" \
+        --artifact-name "${repo_name}_IKS_deployment" \
+        --artifact-type "deployment" \
+        --index 1
+
+      ${COMMONS_PATH}/build-artifact/save-deployment-artifact.sh \
+        --repo-key app-repo \
+        --source "deployment_os.yml" \
+        --environment-setup ".env.deploy.sh" \
+        --tool "kubectl" \
+        --artifact-name "${repo_name}_OPENSHIFT_deployment" \
+        --artifact-type "deployment" \
+        --index 2
     fi
+
+    exit $exit_code
 
 acceptance-test:
   abort_on_failure: false
@@ -99,12 +169,37 @@ release:
       env
       set -x
     fi
-    if [[ $(get_env deployment-type "deployment") == "helm" ]]; then
-      source $WORKSPACE/$PIPELINE_CONFIG_REPO_PATH/scripts/run_test.sh
-      save_deployment_artifact chart/pre-prod-values.yaml helm pre-prod-config
-      save_deployment_artifact chart/prod-values.yaml helm prod-config
+
+    # Check the status of pipeline and then release the artifacts to inventory
+    ONE_PIPELINE_STATUS=$(get_env one-pipeline-status 0)
+    if [ "$(get_env skip-inventory-update-on-failure 1)" == "1" ]; then
+      if [ $ONE_PIPELINE_STATUS -eq 1 ]; then
+        echo "Skipping release stage as some of the pipeline stages are not successfull. Set 'skip-inventory-update-on-failure' to 0 to allow an inventory write. Refer to https://cloud.ibm.com/docs/devsecops?topic=devsecops-cd-devsecops-add-pipeline-steps#cd-devsecops-add-pipeline-release"
+        echo "Read more about pipeline properties at https://cloud.ibm.com/docs/devsecops?topic=devsecops-cd-devsecops-pipeline-parm"
+        exit 1
+      fi
     fi
-    source $WORKSPACE/$PIPELINE_CONFIG_REPO_PATH/scripts/release.sh
+
+    if [[ $(get_env deployment-type "deployment") == "helm" ]]; then
+      source "${ONE_PIPELINE_PATH}/tools/get_repo_params"
+      repo_name="$(get_repo_name "$(load_repo app-repo url)")"
+
+      ${COMMONS_PATH}/build-artifact/save-deployment-artifact.sh \
+        --repo-key app-repo \
+        --source "chart/pre-prod-values.yaml" \
+        --artifact-name "${repo_name}_helm/pre-prod/config" \
+        --artifact-type "pre-prod-config"
+
+      ${COMMONS_PATH}/build-artifact/save-deployment-artifact.sh \
+        --repo-key app-repo \
+        --source "chart/prod-values.yaml" \
+        --artifact-name "${repo_name}_helm/prod/config" \
+        --artifact-type "prod-config"
+    fi
+
+    # create the entries in the inventory repository from the artifacts
+    # see https://us-south.git.cloud.ibm.com/open-toolchain/compliance-commons/-/blob/master/doc/release__release.md
+    ${COMMONS_PATH}/release/release.sh
 
 dynamic-scan:
   dind: true
@@ -112,23 +207,31 @@ dynamic-scan:
   image: icr.io/continuous-delivery/pipeline/pipeline-base-ubi:3.46
   script: |
     #!/usr/bin/env bash
-    if [[ "$PIPELINE_DEBUG" == 1 ]]; then
-      trap env EXIT
-      env
-      set -x
-    fi
+
     if [ -z "$(get_env opt-in-dynamic-scan "")" ]; then
       echo "If you want to enable this stage, add 'opt-in-dynamic-scan' parameter to your pipeline with any value. Also, please add 'opt-in-dynamic-api-scan' to your pipeline with any value to have api scans running, and 'opt-in-dynamic-ui-scan' with any value to have ui scans running" >&2
     else
       if [[ "$(get_env pipeline_namespace)" == *"cc"* ]]; then
+        # consider there is a single repository for this CC
+        repo_key="repo-1"
         app_url=$(get_env app-url "")
         if [[ -z "${app_url}" ]]; then
           echo "Please provide the app-url as the running application url. Recommended to use stage/test environment to run the Dynamic scan." >&2
           exit 1
         fi
-        source $WORKSPACE/$PIPELINE_CONFIG_REPO_PATH/scripts/zap/zap-cc-config
+      else
+        # for CI the repo key is app-repo
+        repo_key="app-repo"
       fi
-      source $WORKSPACE/$PIPELINE_CONFIG_REPO_PATH/scripts/zap/trigger-async-zap
+      # start the sub pipeline to run dynamic scan
+      # see https://us-south.git.cloud.ibm.com/open-toolchain/compliance-commons/-/blob/master/doc/dynamic-scan__trigger-async-zap.md
+      ${COMMONS_PATH}/dynamic-scan/trigger-async-zap.sh \
+        --api "definitions/definitions1.json" \
+        --ui "scripts/zap/uiscripts/run.sh" \
+        --environment-setup "scripts/zap/zap-custom-scripts/.env.dynamic-scan.sh" \
+        --scope "" \
+        --repo-key "$repo_key" \
+        --evidence-type "com.ibm.dynamic_scan"
     fi
 
 owasp-zap:
@@ -138,4 +241,6 @@ owasp-zap:
   script: |
     #!/usr/bin/env bash
 
-    source $WORKSPACE/$PIPELINE_CONFIG_REPO_PATH/scripts/zap/trigger_zap_scans
+    # run OWASP-ZAP scans
+    # see https://us-south.git.cloud.ibm.com/open-toolchain/compliance-commons/-/blob/master/doc/dynamic-scan__start-zap-scans.md
+    source "${COMMONS_PATH}/dynamic-scan/start-zap-scans.sh"
