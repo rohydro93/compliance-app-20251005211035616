@@ -4,25 +4,13 @@
 
 version: '2'
 
+# CI Pipeline: code-checks, code-build, deploy-checks, deploy-release
 tasks:
-  ### CI Pipeline Configuration ###
-  # The ci-pipeline includes the following four configurable tasks:
-  #   * code-checks
-  #   * code-build
-  #   * deploy-checks
-  #   * deploy-release
   code-checks:
-    include:
-      - dind
-    # code-checks includes five configurable steps:
-    #   * checks-setup
-    #   * detect-secrets
-    #   * compliance-checks
-    #   * peer-review
-    #   * static-scan
+    # code-checks includes five configurable steps: setup, detect-secrets, compliance-checks, peer-review, static-scan
     steps:
       - name: checks-setup
-        image: icr.io/continuous-delivery/pipeline/pipeline-base-ubi:3.54
+        image: icr.io/continuous-delivery/base-images/base:v1.19.0
         script: |
           #!/usr/bin/env bash
           if [[ "$PIPELINE_DEBUG" == 1 ]]; then
@@ -30,6 +18,7 @@ tasks:
             env
             set -x
           fi
+          
           if [[ "$(get_env pipeline_namespace)" == *"pr"* ||  "$(get_env pipeline_namespace)" == *"ci"* ]]; then
             # setup branch protection for the app repo branch
             # see https://us-south.git.cloud.ibm.com/open-toolchain/compliance-commons/-/blob/master/doc/utils__setup_branch-protection.md
@@ -42,49 +31,15 @@ tasks:
             source "${ONE_PIPELINE_PATH}"/tools/retry
             retry 5 5 npm ci
           fi
-      - name: detect-secrets
-        include:
-          - docker-socket
-      - name: compliance-checks
-        include:
-          - docker-socket
-      - name: static-scan
-        include:
-          - docker-socket
 
-  cc-repo-scan:
-    include:
-      - dind
-    # code-checks includes five configurable steps:
-    #   * checks-setup
-    #   * detect-secrets
-    #   * compliance-checks
-    #   * peer-review
-    #   * static-scan
-    steps:
-      - name: detect-secrets
-        include:
-          - docker-socket
-      - name: compliance-checks
-        include:
-          - docker-socket
-      - name: static-scan
-        include:
-          - docker-socket
 
-  # Configuration for the code-build task in the ci-pipeline
   code-build:
     include:
       - dind
-    # code-build includes five configurable steps:
-    #   * setup
-    #   * unit-test
-    #   * build-artifact
-    #   * sign-artifact
-    #   * scan-artifact
+    # code-build includes five configurable steps: setup, unit-test, build-artifact, sign-artifact, scan-artifact
     steps:
       - name: setup
-        image: icr.io/continuous-delivery/pipeline/pipeline-base-ubi:3.54
+        image: icr.io/continuous-delivery/base-images/base:v1.19.0
         script: |
           #!/usr/bin/env bash
           if [[ "$PIPELINE_DEBUG" == 1 ]]; then
@@ -92,6 +47,7 @@ tasks:
             env
             set -x
           fi
+
           if [[ "$(get_env pipeline_namespace)" == *"pr"* ||  "$(get_env pipeline_namespace)" == *"ci"* ]]; then
             # setup branch protection for the app repo branch
             # see https://us-south.git.cloud.ibm.com/open-toolchain/compliance-commons/-/blob/master/doc/utils__setup_branch-protection.md
@@ -105,8 +61,7 @@ tasks:
             retry 5 5 npm ci
           fi
       - name: unit-test
-        onError: continue
-        image: icr.io/continuous-delivery/pipeline/pipeline-base-ubi:3.54
+        image: icr.io/continuous-delivery/base-images/base:v1.19.0
         script: |
           #!/usr/bin/env bash
           if [[ "$PIPELINE_DEBUG" == 1 ]]; then
@@ -114,6 +69,7 @@ tasks:
             env
             set -x
           fi
+
           # ensure we're located in the source app repo
           cd "$WORKSPACE/$(load_repo app-repo path)"
           source $WORKSPACE/$PIPELINE_CONFIG_REPO_PATH/scripts/run_test.sh
@@ -121,7 +77,7 @@ tasks:
       - name: build-artifact
         include:
           - docker-socket
-        image: icr.io/continuous-delivery/pipeline/pipeline-base-ubi:3.54
+        image: icr.io/continuous-delivery/base-images/base:v1.19.0
         script: |
           #!/usr/bin/env bash
 
@@ -144,17 +100,13 @@ tasks:
 
           exit $exit_code
 
-  # Configuration for the deploy-checks task in the ci-pipeline
   deploy-checks:
     include:
       - dind
-    # deploy-checks includes three configurable steps:
-    #   * deploy
-    #   * dynamic-scan
-    #   * acceptance-test
+    # deploy-checks includes three configurable steps: deploy, dynamic-scan, acceptance-test
     steps:
       - name: deploy
-        image: icr.io/continuous-delivery/pipeline/pipeline-base-ubi:3.54
+        image: icr.io/continuous-delivery/base-images/base:v1.19.0
         script: |
           #!/usr/bin/env bash
 
@@ -244,8 +196,7 @@ tasks:
       - name: dynamic-scan
         include:
           - docker-socket
-        onError: continue
-        image: icr.io/continuous-delivery/pipeline/pipeline-base-ubi:3.54
+        image: icr.io/continuous-delivery/base-images/base:v1.19.0
         script: |
           #!/usr/bin/env bash
           if [[ "$PIPELINE_DEBUG" == 1 ]]; then
@@ -279,8 +230,7 @@ tasks:
               --evidence-type "com.ibm.dynamic_scan"
           fi
       - name: acceptance-test
-        onError: continue
-        image: icr.io/continuous-delivery/pipeline/pipeline-base-ubi:3.54
+        image: icr.io/continuous-delivery/base-images/base:v1.19.0
         script: |
           #!/usr/bin/env bash
 
@@ -288,13 +238,11 @@ tasks:
           source $WORKSPACE/$PIPELINE_CONFIG_REPO_PATH/scripts/run_test.sh
           run_acceptance_test
 
-  # Configuration for the deploy-release task in the ci-pipeline
   deploy-release:
     # deploy-release includes one configurable step: run-stage
     steps:
       - name: run-stage
-        onError: continue
-        image: icr.io/continuous-delivery/pipeline/pipeline-base-ubi:3.54
+        image: icr.io/continuous-delivery/base-images/base:v1.19.0
         script: |
           #!/usr/bin/env bash
           if [[ "$PIPELINE_DEBUG" == 1 ]]; then
@@ -333,7 +281,6 @@ tasks:
           # see https://us-south.git.cloud.ibm.com/open-toolchain/compliance-commons/-/blob/master/doc/release__release.md
           ${COMMONS_PATH}/release/release.sh
 
-  # Configuration for owasp-zap or async-stage in the async-pipeline
   async-stage:
     include:
       - dind
@@ -343,7 +290,7 @@ tasks:
       - name: run-stage
         include:
           - docker-socket
-        image: icr.io/continuous-delivery/pipeline/pipeline-base-ubi:3.54
+        image: icr.io/continuous-delivery/base-images/base:v1.19.0
       - name: owasp-zap
         script: |
           #!/usr/bin/env bash
@@ -351,80 +298,12 @@ tasks:
           # see https://us-south.git.cloud.ibm.com/open-toolchain/compliance-commons/-/blob/master/doc/dynamic-scan__start-zap-scans.md
           source "${COMMONS_PATH}/dynamic-scan/start-zap-scans.sh"
 
-  ### PR Pipeline Configuration ###
-  # The pr-pipeline includes one configurable task: pr-code-checks
-  pr-code-checks:
-    include:
-      - dind
-    # pr-code-checks includes four configurable steps:
-    #   * checks-setup
-    #   * detect-secrets
-    #   * unit-test
-    #   * compliance-checks
-    steps:
-      - name: checks-setup
-        image: icr.io/continuous-delivery/pipeline/pipeline-base-ubi:3.54
-        script: |
-          #!/usr/bin/env bash
-          if [[ "$PIPELINE_DEBUG" == 1 ]]; then
-            trap env EXIT
-            env
-            set -x
-          fi
-          if [[ "$(get_env pipeline_namespace)" == *"pr"* ||  "$(get_env pipeline_namespace)" == *"ci"* ]]; then
-            # setup branch protection for the app repo branch
-            # see https://us-south.git.cloud.ibm.com/open-toolchain/compliance-commons/-/blob/master/doc/utils__setup_branch-protection.md
-            ${COMMONS_PATH}/utils/setup_branch-protection.sh
-
-            # ensure we're located in the source app repo
-            cd "$WORKSPACE/$(load_repo app-repo path)"
-
-            # update the dependency in the source app
-            source "${ONE_PIPELINE_PATH}"/tools/retry
-            retry 5 5 npm ci
-          fi
-      - name: detect-secrets
-        include:
-          - docker-socket
-      - name: unit-test
-        onError: continue
-        image: icr.io/continuous-delivery/pipeline/pipeline-base-ubi:3.54
-        script: |
-          #!/usr/bin/env bash
-          if [[ "$PIPELINE_DEBUG" == 1 ]]; then
-            trap env EXIT
-            env
-            set -x
-          fi
-          # ensure we're located in the source app repo
-          cd "$WORKSPACE/$(load_repo app-repo path)"
-          source $WORKSPACE/$PIPELINE_CONFIG_REPO_PATH/scripts/run_test.sh
-          run_unit_test
-      - name: compliance-checks
-        include:
-          - docker-socket
 
 finally:
-  # The ci-pipeline includes one configurable finally task: code-ci-finish
   code-ci-finish:
     steps:
       - name: run-stage
-        image: icr.io/continuous-delivery/pipeline/pipeline-base-ubi:3.54
-        script: |
-          #!/usr/bin/env bash
-
-          if [[ "$PIPELINE_DEBUG" == 1 ]]; then
-            trap env EXIT
-            env
-            set -x
-          fi
-          echo "Running code-ci-finish"
-          exit 0
-  # The pr-pipeline includes one configurable finally task: code-pr-finish
-  code-pr-finish:
-    steps:
-      - name: run-stage
-        image: icr.io/continuous-delivery/pipeline/pipeline-base-ubi:3.54
+        image: icr.io/continuous-delivery/base-images/base:v1.19.0
         script: |
           #!/usr/bin/env bash
 

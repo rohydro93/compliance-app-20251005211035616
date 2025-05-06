@@ -1,0 +1,61 @@
+# Documentation on available configuration
+# https://cloud.ibm.com/docs/devsecops?topic=devsecops-cd-devsecops-apps-byoa
+# https://cloud.ibm.com/docs/devsecops?topic=devsecops-custom-scripts
+
+version: '2'
+
+# PR Pipeline: pr-code-checks
+tasks:
+  pr-code-checks:
+    # pr-code-checks includes four configurable steps: checks-setup, detect-secrets, unit-test, compliance-checks
+    steps:
+      - name: checks-setup
+        image: icr.io/continuous-delivery/base-images/base:v1.19.0
+        script: |
+          #!/usr/bin/env bash
+          if [[ "$PIPELINE_DEBUG" == 1 ]]; then
+            trap env EXIT
+            env
+            set -x
+          fi
+          if [[ "$(get_env pipeline_namespace)" == *"pr"* ||  "$(get_env pipeline_namespace)" == *"ci"* ]]; then
+            # setup branch protection for the app repo branch
+            # see https://us-south.git.cloud.ibm.com/open-toolchain/compliance-commons/-/blob/master/doc/utils__setup_branch-protection.md
+            ${COMMONS_PATH}/utils/setup_branch-protection.sh
+
+            # ensure we're located in the source app repo
+            cd "$WORKSPACE/$(load_repo app-repo path)"
+
+            # update the dependency in the source app
+            source "${ONE_PIPELINE_PATH}"/tools/retry
+            retry 5 5 npm ci
+          fi
+      - name: unit-test
+        image: icr.io/continuous-delivery/base-images/base:v1.19.0
+        script: |
+          #!/usr/bin/env bash
+          if [[ "$PIPELINE_DEBUG" == 1 ]]; then
+            trap env EXIT
+            env
+            set -x
+          fi
+          # ensure we're located in the source app repo
+          cd "$WORKSPACE/$(load_repo app-repo path)"
+          source $WORKSPACE/$PIPELINE_CONFIG_REPO_PATH/scripts/run_test.sh
+          run_unit_test
+
+finally:
+  code-pr-finish:
+    steps:
+      - name: run-stage
+        image: icr.io/continuous-delivery/base-images/base:v1.19.0
+        script: |
+          #!/usr/bin/env bash
+
+          if [[ "$PIPELINE_DEBUG" == 1 ]]; then
+            trap env EXIT
+            env
+            set -x
+          fi
+          echo "Running code-ci-finish"
+          exit 0
