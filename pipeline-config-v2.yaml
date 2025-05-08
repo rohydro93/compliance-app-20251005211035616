@@ -118,8 +118,6 @@ tasks:
           ${COMMONS_PATH}/build-artifact/docker.sh --source "Dockerfile" --repo-key "app-repo" || exit_code=$?
 
           exit $exit_code
-      - name: sign-artifact
-        when: 'false'
 
   # Configuration for the deploy-checks task in the ci-pipeline
   deploy-checks:
