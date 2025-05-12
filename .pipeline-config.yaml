@@ -4,7 +4,7 @@
 
 version: '1'
 setup:
-  image: icr.io/continuous-delivery/pipeline/pipeline-base-ubi:3.46
+  image: icr.io/continuous-delivery/pipeline/pipeline-base-ubi:3.61
   script: |
     #!/usr/bin/env bash
     if [[ "$PIPELINE_DEBUG" == 1 ]]; then
@@ -27,7 +27,7 @@ setup:
 
 test:
   abort_on_failure: false
-  image: icr.io/continuous-delivery/pipeline/pipeline-base-ubi:3.46
+  image: icr.io/continuous-delivery/pipeline/pipeline-base-ubi:3.61
   script: |
     #!/usr/bin/env bash
     if [[ "$PIPELINE_DEBUG" == 1 ]]; then
@@ -42,7 +42,7 @@ test:
 
 containerize:
   dind: true
-  image: icr.io/continuous-delivery/pipeline/pipeline-base-ubi:3.46
+  image: icr.io/continuous-delivery/pipeline/pipeline-base-ubi:3.61
   script: |
     #!/usr/bin/env bash
 
@@ -61,7 +61,7 @@ containerize:
     exit $exit_code
 
 deploy:
-  image: icr.io/continuous-delivery/pipeline/pipeline-base-ubi:3.46
+  image: icr.io/continuous-delivery/pipeline/pipeline-base-ubi:3.61
   script: |
     #!/usr/bin/env bash
 
@@ -151,7 +151,7 @@ deploy:
 
 acceptance-test:
   abort_on_failure: false
-  image: icr.io/continuous-delivery/pipeline/pipeline-base-ubi:3.46
+  image: icr.io/continuous-delivery/pipeline/pipeline-base-ubi:3.61
   script: |
     #!/usr/bin/env bash
     export APP_URL=$(get_env app-url)
@@ -160,7 +160,7 @@ acceptance-test:
 
 release:
   abort_on_failure: false
-  image: icr.io/continuous-delivery/pipeline/pipeline-base-image:2.59
+  image: icr.io/continuous-delivery/pipeline/pipeline-base-image:2.74
   script: |
     #!/usr/bin/env bash
 
@@ -204,7 +204,7 @@ release:
 dynamic-scan:
   dind: true
   abort_on_failure: false
-  image: icr.io/continuous-delivery/pipeline/pipeline-base-ubi:3.46
+  image: icr.io/continuous-delivery/pipeline/pipeline-base-ubi:3.61
   script: |
     #!/usr/bin/env bash
 
@@ -237,7 +237,7 @@ dynamic-scan:
 owasp-zap:
   dind: true
   abort_on_failure: true
-  image: icr.io/continuous-delivery/pipeline/pipeline-base-ubi:3.46
+  image: icr.io/continuous-delivery/pipeline/pipeline-base-ubi:3.61
   script: |
     #!/usr/bin/env bash
 
