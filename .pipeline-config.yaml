@@ -54,6 +54,11 @@ containerize:
 
     exit_code=0
 
+    # workaround until https://github.ibm.com/one-pipeline/adoption-issues/issues/3351 is fixed
+    if [[ -z "$(get_env cr-resource-group "")" && -n "$(get_env dev-resource-group "")" ]]; then
+      set_env cr-resource-group "$(get_env dev-resource-group)"
+    fi
+
     # Build container image from Dockerfile
     # see https://us-south.git.cloud.ibm.com/open-toolchain/compliance-commons/-/blob/master/doc/build-artifact__docker.md
     ${COMMONS_PATH}/build-artifact/docker.sh --source "Dockerfile" --repo-key "app-repo" || exit_code=$?
