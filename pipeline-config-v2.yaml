@@ -52,6 +52,26 @@ tasks:
         include:
           - docker-socket
 
+  cc-repo-scan:
+    include:
+      - dind
+    # code-checks includes five configurable steps:
+    #   * checks-setup
+    #   * detect-secrets
+    #   * compliance-checks
+    #   * peer-review
+    #   * static-scan
+    steps:
+      - name: detect-secrets
+        include:
+          - docker-socket
+      - name: compliance-checks
+        include:
+          - docker-socket
+      - name: static-scan
+        include:
+          - docker-socket
+
   # Configuration for the code-build task in the ci-pipeline
   code-build:
     include:
