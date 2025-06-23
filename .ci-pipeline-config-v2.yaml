@@ -7,6 +7,8 @@ version: '2'
 # CI Pipeline: code-checks, code-build, deploy-checks, deploy-release
 tasks:
   code-checks:
+    include:
+      - dind
     # code-checks includes five configurable steps: setup, detect-secrets, compliance-checks, peer-review, static-scan
     steps:
       - name: checks-setup
@@ -31,6 +33,15 @@ tasks:
             source "${ONE_PIPELINE_PATH}"/tools/retry
             retry 5 5 npm ci
           fi
+      - name: detect-secrets
+        include:
+          - docker-socket
+      - name: compliance-checks
+        include:
+          - docker-socket
+      - name: static-scan
+        include:
+          - docker-socket
 
 
   code-build:
