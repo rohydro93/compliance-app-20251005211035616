@@ -7,6 +7,8 @@ version: '2'
 # PR Pipeline: pr-code-checks
 tasks:
   pr-code-checks:
+    include:
+      - dind
     # pr-code-checks includes four configurable steps: checks-setup, detect-secrets, unit-test, compliance-checks
     steps:
       - name: checks-setup
@@ -30,6 +32,9 @@ tasks:
             source "${ONE_PIPELINE_PATH}"/tools/retry
             retry 5 5 npm ci
           fi
+      - name: detect-secrets
+        include:
+          - docker-socket
       - name: unit-test
         image: icr.io/continuous-delivery/base-images/base:v1.19.0
         script: |
@@ -43,6 +48,9 @@ tasks:
           cd "$WORKSPACE/$(load_repo app-repo path)"
           source $WORKSPACE/$PIPELINE_CONFIG_REPO_PATH/scripts/run_test.sh
           run_unit_test
+      - name: compliance-checks
+        include:
+          - docker-socket
 
 finally:
   code-pr-finish:
