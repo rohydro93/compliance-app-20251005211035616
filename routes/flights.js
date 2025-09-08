@@ -19,6 +19,7 @@ router.use(helmet.frameguard({ action: 'SAMEORIGIN' }));
 
 const enumMap = require('../utils/enums');
 const utils = require('../utils');
+const escape = require('../utils/escape');
 
 const airportsList = require('../data/airports_list.json');
 
@@ -214,11 +215,10 @@ function validateDateForTrip(req, res, next) {
 router.get('/', logincheck, csrfProtection, (req, res) => {
     res.render('flights', {
         environment_name: process.env.ENVIRONMENT_NAME || 'default',
-        isLoggedInUser: req.isLoggedInUser,
-        userEmail: req.session.userEmail,
+        isLoggedInUser: Boolean(req.isLoggedInUser),
+        userEmail: req.session.userEmail ? escape.escapeStr(req.session.userEmail) : '',
         _csrf: req.csrfToken()
     });
 });
-
 
 module.exports = router;

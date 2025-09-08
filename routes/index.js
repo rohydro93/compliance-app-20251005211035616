@@ -14,6 +14,7 @@
 const express = require('express');
 
 const csrfProtection = require('../utils/csrf-middleware');
+const escape = require('../utils/escape');
 
 const router = express.Router();
 
@@ -34,8 +35,8 @@ router.get('/health', (_req, res) => {
 router.get('/', logincheck, csrfProtection, (req, res) => {
   res.render('index', {
     environment_name: process.env.ENVIRONMENT_NAME || 'default',
-    isLoggedInUser: req.isLoggedInUser,
-    userEmail: req.session.userEmail,
+    isLoggedInUser: Boolean(req.isLoggedInUser),
+    userEmail: req.session.userEmail ? escape.escapeStr(req.session.userEmail) : '',
     _csrf: req.csrfToken()
   });
 });
